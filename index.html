@@ -47,7 +47,7 @@ button,label.b{background:#ffffff17;backdrop-filter:blur(20px);border:1px solid 
 <div id="stage"><div id="frame"><canvas id="v"></canvas><div class="o" id="grid" hidden></div><div class="o" id="level" hidden></div><div class="o" id="box" hidden></div><div class="o" id="edge"></div><div class="o" id="when"></div><div class="o" id="title"></div><div class="o" id="msg">Tap Start camera</div><div class="o" id="tip"></div><div class="o" id="count"></div></div></div>
 <div id="panel" hidden></div>
 <div class="row" id="album" hidden><input type="text" id="t1" placeholder="Album title"><input type="text" id="t2" placeholder="Artist"></div>
-<div class="row"><button id="start">Start camera</button><label class="b">Use a photo<input type="file" id="file" accept="image/*" hidden></label><button id="ai" hidden>AI framing</button><button id="use" hidden>Use this crop</button></div>
+<div class="row"><button id="start">Start camera</button><label class="b">Use a photo<input type="file" id="file" accept="image/*" hidden></label><button id="ai" hidden>Framing help</button><button id="use" hidden>Use this crop</button></div>
 <div class="row" id="zooms"></div>
 <div class="row" id="modes"></div>
 <div class="row" style="justify-content:space-around"><button id="thumb" aria-label="Last photo"></button><button id="shut" aria-label="Take photo"></button><button id="flip">Flip</button></div>
@@ -60,7 +60,7 @@ const gl=cv.getContext('webgl',{preserveDrawingBuffer:true});
 const names=['exposure','contrast','saturation','warmth','sharpness','fade','vignette','grain','shadows','tint','glow','blur'];
 const label={exposure:'Brightness',contrast:'Punch',saturation:'Colour',warmth:'Warm or cool',sharpness:'Crisp',fade:'Faded',vignette:'Dark corners',grain:'Film dots',shadows:'Lift shadows',tint:'Green or pink',glow:'Dreamy glow',blur:'Blurry edges'};
 let power=1,border=0,stamp=false;
-const modes={Photo:[0,0,0,0,0,0,0,0],Aesthetic:[8,-10,-12,22,0,30,20,12],Clean:[14,8,6,-6,35,0,0,0],'Album cover':[-4,35,25,8,30,8,40,30],Film:[4,10,-15,15,0,35,30,45],Noir:[0,40,-100,0,20,0,45,30],Golden:[8,8,18,45,0,10,20,0],Night:[35,12,5,-10,20,5,15,0],Dreamy:[18,-20,5,12,-40,25,10,8],Vivid:[0,20,50,0,25,0,10,0]};
+const modes={Photo:[0,0,0,0,25,0,0,0],Aesthetic:[8,-4,-8,20,25,12,15,0],Clean:[12,10,6,-6,50,0,0,0],'Album cover':[-4,35,25,8,30,8,40,30],Film:[4,10,-15,15,0,35,30,45],Noir:[0,40,-100,0,20,0,45,30],Golden:[8,8,18,45,0,10,20,0],Night:[35,12,5,-10,20,5,15,0],Dreamy:[18,-20,5,12,-40,25,10,8],Vivid:[0,20,50,0,25,0,10,0]};
 let v={},src=null,stream,front=false,zoom=1,cx=.5,cy=.5,delay=0,sug=null,blob,busy=false,torchOn=false,mode='Photo';
 const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);return o};
 const pr=gl.createProgram();
@@ -84,7 +84,7 @@ function draw(full){
  if(!src)return;const W=src.videoWidth||src.width,H=src.videoHeight||src.height;if(!W)return;
  const A=9/16;let w=Math.min(W,H*A),h=w/A;w/=zoom;h/=zoom;
  const x=Math.max(0,Math.min(W-w,cx*W-w/2)),y=Math.max(0,Math.min(H-h,cy*H-h/2));
- const s=Math.min(1,(full?Math.min(4096,gl.getParameter(3379)):1080)/Math.max(w,h));
+ const s=Math.min(1,(full?Math.min(4096,gl.getParameter(3379)):1920)/Math.max(w,h));
  const q=Math.floor(h*s/16),ow=9*q,oh=16*q;if(cv.width!=ow||cv.height!=oh){cv.width=ow;cv.height=oh}
  const st=$('stage'),f=Math.min(st.clientWidth/A,st.clientHeight);$('frame').style.width=f*A+'px';$('frame').style.height=f+'px';$('title').style.fontSize=f*A*.11+'px';
  gl.viewport(0,0,ow,oh);gl.texImage2D(3553,0,6407,6407,5121,src);
@@ -115,13 +115,13 @@ function clearSug(){sug=null;$('box').hidden=$('use').hidden=true;$('tip').textC
 async function start(){
  try{stream&&stream.getTracks().forEach(t=>t.stop());
   stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:front?'user':'environment',width:{ideal:3840},height:{ideal:2160}}});
-  vid.srcObject=stream;await vid.play();src=vid;$('msg').textContent='';$('ai').hidden=!sample;clearSug();
+  vid.srcObject=stream;await vid.play();src=vid;$('msg').textContent='';$('ai').hidden=false;clearSug();
   $('torch').hidden=!stream.getVideoTracks()[0].getCapabilities?.().torch;torchOn=false;
  }catch(e){$('msg').textContent='Camera unavailable here. Open this page’s link in Safari or Chrome and allow the camera, or tap “Use a photo”.'}
 }
 $('start').onclick=()=>{start();level()};
 $('flip').onclick=()=>{front=!front;start()};
-$('file').onchange=e=>{const f=e.target.files[0];if(!f)return;const i=new Image();i.onload=()=>{const s=Math.min(1,4096/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=i.width*s;c.height=i.height*s;c.getContext('2d').drawImage(i,0,0,c.width,c.height);src=c;$('msg').textContent='';$('ai').hidden=!sample;clearSug()};i.src=URL.createObjectURL(f)};
+$('file').onchange=e=>{const f=e.target.files[0];if(!f)return;const i=new Image();i.onload=()=>{const s=Math.min(1,4096/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=i.width*s;c.height=i.height*s;c.getContext('2d').drawImage(i,0,0,c.width,c.height);src=c;$('msg').textContent='';$('ai').hidden=false;clearSug()};i.src=URL.createObjectURL(f)};
 $('torch').onclick=()=>{torchOn=!torchOn;stream.getVideoTracks()[0].applyConstraints({advanced:[{torch:torchOn}]});$('torch').classList.toggle('on',torchOn)};
 $('timer').onclick=()=>{delay={0:3,3:10,10:0}[delay];$('timer').textContent=delay?delay+'s timer':'Timer off'};
 $('gridB').onclick=()=>{$('grid').hidden=!$('grid').hidden};
@@ -144,20 +144,34 @@ $('shut').onclick=async()=>{
  if(mode==='Album cover'){const s=c.width*.11;g.fillStyle='#fff';g.shadowColor='#0008';g.shadowBlur=s/5;g.font=`900 ${s}px Impact,sans-serif`;g.fillText($('t1').value.toUpperCase(),c.width*.07,c.height*.92-s*.65,c.width*.86);g.font=`${s*.55}px Impact,sans-serif`;g.fillText($('t2').value,c.width*.07,c.height*.92,c.width*.86)}
  g.shadowBlur=0;if(border){const t=c.width*.035;g.strokeStyle=border==1?'#fff':'#000';g.lineWidth=t*2;g.strokeRect(0,0,c.width,c.height)}
  if(stamp){g.fillStyle='#ffb340';g.textAlign='right';g.font=`600 ${c.width*.04}px monospace`;g.fillText($('when').textContent,c.width*.93,c.height*.95)}
- c.toBlob(b=>{busy=false;blob=b;const u=URL.createObjectURL(b),r=new FileReader();r.onload=()=>{$('shot').src=r.result};r.readAsDataURL(b);$('thumb').style.backgroundImage=`url(${u})`;$('info').textContent=c.width+' × '+c.height+' pixels'},'image/jpeg',.95);
+ c.toBlob(b=>{busy=false;blob=b;const u=URL.createObjectURL(b),r=new FileReader();r.onload=()=>{$('shot').src=r.result};r.readAsDataURL(b);$('thumb').style.backgroundImage=`url(${u})`;$('info').textContent=c.width+' × '+c.height+' pixels'},'image/jpeg',.98);
 };
 $('thumb').onclick=()=>{if(blob)$('view').hidden=false};
 $('close').onclick=()=>$('view').hidden=true;
 let sample=null,downloads=null;
-window.claude?.use('sample').then(s=>{sample=s;if(src)$('ai').hidden=!s});
+window.claude?.use('sample').then(s=>{sample=s;if(src)$('ai').hidden=false});
 window.claude?.use('downloads').then(d=>downloads=d);
 $('save').onclick=async()=>{const hold='Press and hold the photo, then tap “Save to Photos”.';try{const files=[new File([blob],'photo-'+Date.now()+'.jpg',{type:'image/jpeg'})];if(!navigator.canShare?.({files}))throw 0;$('info').textContent='Choose “Save Image” in the menu.';await navigator.share({files})}catch(e){$('info').textContent=hold}};
 const bye=()=>{$('hello').classList.add('gone');setTimeout(()=>$('hello').hidden=true,800)};$('hello').onclick=bye;setTimeout(bye,3200);
+function local(src){
+ const W=72,H=128,c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');g.drawImage(src,0,0,W,H);
+ const d=g.getImageData(0,0,W,H).data,L=i=>d[i]*.3+d[i+1]*.6+d[i+2]*.1,E=[];let T=0,X=0,Y=0;
+ for(let y=0;y<H-1;y++)for(let x=0;x<W-1;x++){const i=(y*W+x)*4,e=Math.max(0,Math.abs(L(i)-L(i+4))+Math.abs(L(i)-L(i+W*4))+(Math.max(d[i],d[i+1],d[i+2])-Math.min(d[i],d[i+1],d[i+2]))*.15-12);E.push([x/W,y/H,e]);T+=e;X+=e*x/W;Y+=e*y/H}
+ if(!T)return{x:.1,y:.1,w:.8,h:.8,tip:'Try pointing at something with more detail.'};
+ X/=T;Y/=T;let best;
+ for(const w of[.6,.7,.8,.9])for(const tx of[1/3,.5,2/3])for(const ty of[1/3,.5,2/3]){
+  const x=Math.max(0,Math.min(1-w,X-tx*w)),y=Math.max(0,Math.min(1-w,Y-ty*w));let k=0;
+  for(const p of E)if(p[0]>=x&&p[0]<x+w&&p[1]>=y&&p[1]<y+w)k+=p[2];
+  const score=k/T-w*w*.7-Math.hypot((X-x)/w-tx,(Y-y)/w-ty);
+  if(!best||score>best.score)best={x,y,w,h:w,score}}
+ best.tip=X<.4?'Turn a little left to give your subject room.':X>.6?'Turn a little right to give your subject room.':Y>.65?'Tilt down slightly.':Y<.35?'Tilt up slightly.':'Nice balance. Try the dashed box.';
+ return best}
 $('ai').onclick=async()=>{
  const btn=$('ai');btn.disabled=true;clearSug();$('tip').textContent='Looking at your shot…';
  try{draw();const c=document.createElement('canvas'),s=768/Math.max(cv.width,cv.height);c.width=cv.width*s;c.height=cv.height*s;c.getContext('2d').drawImage(cv,0,0,c.width,c.height);
   const img=await new Promise(r=>c.toBlob(r,'image/jpeg',.85));
-  const j=await sample.json('You are a photography coach. Pick the most aesthetic crop of this photo. Reply only with JSON {"x":0,"y":0,"w":1,"h":1,"tip":""}: x,y = top-left and w,h = size as fractions of the image, w equal to h, both between 0.4 and 1. tip = one short sentence on how to move or angle the camera.',{images:[img]});
+  let j;
+  if(sample){j=await sample.json('You are a photography coach. Pick the most aesthetic crop of this photo. Reply only with JSON {"x":0,"y":0,"w":1,"h":1,"tip":""}: x,y = top-left and w,h = size as fractions of the image, w equal to h, both between 0.4 and 1. tip = one short sentence on how to move or angle the camera.',{images:[img]});}else j=local(c);
   const n=k=>Math.max(0,Math.min(1,+j[k]||0)),w=Math.max(.4,n('w'));
   sug={x:Math.min(n('x'),1-w),y:Math.min(n('y'),1-w),w};
   Object.assign($('box').style,{left:sug.x*100+'%',top:sug.y*100+'%',width:w*100+'%',height:w*100+'%'});
@@ -172,4 +186,22 @@ $('use').onclick=()=>{
  cy=(y+(sug.y+sug.w/2)*h)/H;zoom/=sug.w;clearSug();
 };
 setMode('Photo');
+</script>
+<div id="login" style="position:fixed;inset:0;z-index:15;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:32px;text-align:center;background:radial-gradient(circle,#6b3a24,#1c0f0d);color:#ffe9cc">
+<h2 style="margin:0">Create your account</h2><div>Just pick a username. Settings are saved on this device.</div>
+<input type="text" id="uname" maxlength="20" placeholder="Username" autocapitalize="off" style="width:220px;font-size:16px;text-align:center"><button id="go">Continue</button></div>
+<script>
+{const get=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},put=(k,x)=>{try{localStorage.setItem(k,JSON.stringify(x))}catch(e){}};
+let user=null;
+const save=()=>{if(user)put('cam:'+user,{mode,v,power,border,stamp,delay,mine,t1:$('t1').value,t2:$('t2').value})};
+const enter=name=>{user=name;put('camUser',name);const d=get('cam:'+name);mine=d?d.mine:null;
+ if(d){$('t1').value=d.t1||'';$('t2').value=d.t2||'';setMode(modes[d.mode]?d.mode:'Photo');Object.assign(v,d.v);names.forEach(k=>$('s_'+k).value=v[k]||0);power=d.power??1;$('pow').value=power*100;
+  for(let i=0;i<3&&border!==d.border;i++)$('bord').click();if(stamp!==!!d.stamp)$('date').click();for(let i=0;i<3&&delay!==d.delay;i++)$('timer').click()}
+ $('login').hidden=true;$('who').textContent=name};
+$('go').onclick=()=>{const n=$('uname').value.trim().toLowerCase();if(n)enter(n)};
+$('uname').onkeydown=e=>{if(e.key==='Enter')$('go').click()};
+const who=document.createElement('button');who.id='who';$('adj').after(who);who.parentNode.style.flexWrap='wrap';
+who.onclick=()=>{save();try{localStorage.removeItem('camUser')}catch(e){}location.reload()};
+const last=get('camUser');if(last)enter(last);
+setInterval(save,1000);addEventListener('pagehide',save)}
 </script>
