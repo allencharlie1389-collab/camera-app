@@ -53,7 +53,7 @@ button,label.b{background:#ffffff17;backdrop-filter:blur(20px);border:1px solid 
 <div id="stage"><div id="frame"><canvas id="v"></canvas><div class="o" id="grid" hidden></div><div class="o" id="level" hidden></div><div class="o" id="box" hidden></div><div class="o" id="edge"></div><div class="o" id="when"></div><div class="o" id="title"></div><div class="o" id="msg">Tap Start camera</div><div class="o" id="tip"></div><div class="o" id="count"></div></div></div>
 <div id="panel" hidden></div>
 <div class="row" id="album" hidden><input type="text" id="t1" placeholder="Album title"><input type="text" id="t2" placeholder="Artist"></div>
-<div class="row"><button id="start">Start camera</button><label class="b">Use a photo<input type="file" id="file" accept="image/*" hidden></label><button id="ai" hidden>Framing help</button><button id="use" hidden>Use this crop</button></div>
+<div class="row"><button id="start">Start camera</button><label class="b" style="background:#ffd60a;color:#000;font-weight:700">📸 HD shot<input type="file" id="hd" accept="image/*" capture="environment" hidden onchange="document.getElementById('file').onchange(event)"></label><label class="b">Use a photo<input type="file" id="file" accept="image/*" hidden></label><button id="ai" hidden>Framing help</button><button id="use" hidden>Use this crop</button></div>
 <div class="row" id="zooms"></div>
 <div class="row" id="modes"></div>
 <div class="row" style="justify-content:space-around"><button id="thumb" aria-label="Last photo"></button><button id="shut" aria-label="Take photo"></button><button id="flip">Flip</button></div>
@@ -66,7 +66,7 @@ const gl=cv.getContext('webgl',{preserveDrawingBuffer:true});
 const names=['exposure','contrast','saturation','warmth','sharpness','fade','vignette','grain','shadows','tint','glow','blur'];
 const label={exposure:'Brightness',contrast:'Punch',saturation:'Colour',warmth:'Warm or cool',sharpness:'Crisp',fade:'Faded',vignette:'Dark corners',grain:'Film dots',shadows:'Lift shadows',tint:'Green or pink',glow:'Dreamy glow',blur:'Blurry edges'};
 let power=1,border=0,stamp=false;
-const cats={Film:{'Film':[4,10,-15,15,0,35,30,45],'Kodak':[6,8,12,28,15,10,10,20],'Fuji':[4,6,5,-18,15,15,0,18],'Noir':[0,40,-100,0,20,0,45,30],'Clean':[12,10,6,-6,50]},
+const cats={Film:{'Film':[4,10,-15,15,0,35,30,45],'Kodak':[6,8,12,28,15,10,10,20],'Fuji':[4,6,5,-18,15,15,0,18],'Noir':[0,40,-100,0,20,0,45,30],'Clean':[12,10,6,-6,50],'Photo':[0,0,0,0,25]},
 Vintage:{'Sepia':[5,5,-80,60,0,25,30,20],'Faded':[8,-20,-30,15,0,60,15,15],'Old photo':[0,10,-55,35,0,40,55,60]},
 Dreamy:{'Dreamy':[18,-20,5,12,0,25,10,0,0,0,60],'Soft pink':[12,-10,0,8,0,20,0,0,10,60,40],'Aesthetic':[8,-4,-8,20,25,12,15]},
 'Light Leaks':{'Sunset leak':[4,0,10,15],'Rose leak':[4,0,5,5],'Blue leak':[0,5,0,-10]},
@@ -275,10 +275,11 @@ rs.onclick=()=>{$('zooms').children[0].click();window.spot=null};}
 const D=window.fxData=Object.assign({fav:[],inten:{}},window.fxBoot);let cat='All';
 const panel=el('div'),tabs=el('div','strip'),list=el('div','strip'),bar=el('div','row'),label=el('span'),range=el('input');
 panel.id='fxp';panel.hidden=true;panel.append(tabs,list);bar.id='inten';range.type='range';range.max=100;bar.append(label,range);
-$('stage').after(bar,panel);$('modes').hidden=true;
+$('stage').after(bar,panel);$('modes').hidden=false;
+for(const n of['Original','Photo','Aesthetic','Clean','Album cover','Film','Noir','Golden','Night','Dreamy','Vivid']){const b=el('button','',n);b.onclick=()=>n==='Original'?(mode!==n&&pick(mode)):pick(n);$('modes').append(b)}
 const btn=el('button','','✨ Effects');$('flip').before(btn);
 const sync=()=>{bar.hidden=mode==='Original';label.textContent=mode+' '+Math.round(power*100)+'%';range.value=$('pow').value=power*100;
- [...list.children].forEach(c=>c.classList.toggle('sel',c.dataset.n===mode))};
+ [...list.children].forEach(c=>c.classList.toggle('sel',c.dataset.n===mode));[...$('modes').children].forEach(b=>b.classList.toggle('on',b.textContent===mode))};
 const pick=n=>{const next=n===mode?'Original':n;setMode(next);power=D.inten[next]??1;sync()};
 range.oninput=$('pow').oninput=e=>{power=e.target.value/100;D.inten[mode]=power;sync()};
 $('reset').onclick=()=>{D.inten={};power=1;setMode('Original');sync()};
