@@ -1,0 +1,175 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Level Camera</title>
+<meta name="claude:search" content="An iPhone-style camera app with mood modes, album cover maker, adjustable photo settings, a level line that turns yellow when straight, and AI framing suggestions.">
+<style>
+:root{color-scheme:dark;--bg:#000;--fg:#fff;--y:#ffd60a;--c:#1c1c1e;box-sizing:border-box;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--fg);font:14px -apple-system,system-ui,sans-serif;display:flex;flex-direction:column;max-width:520px;margin:auto;user-select:none}
+button,label.b{font:inherit;color:var(--fg);background:var(--c);border:0;border-radius:20px;padding:8px 12px;cursor:pointer}
+.row{display:flex;gap:8px;justify-content:center;align-items:center;padding:6px 8px}
+#modes{overflow-x:auto;justify-content:flex-start;flex:none}#modes button{background:none;white-space:nowrap}#modes button.on,.on{color:var(--y)!important}
+#stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
+#frame{width:100%;height:100%;position:relative;overflow:hidden;line-height:0}canvas#v{display:block;width:100%;height:100%}
+.o{position:absolute;pointer-events:none;line-height:1.3}
+#grid{inset:0;background:linear-gradient(90deg,transparent 33.2%,#fff6 33.3% 33.5%,transparent 33.6% 66.4%,#fff6 66.5% 66.7%,transparent 66.8%),linear-gradient(transparent 33.2%,#fff6 33.3% 33.5%,transparent 33.6% 66.4%,#fff6 66.5% 66.7%,transparent 66.8%)}
+#level{left:20%;width:60%;top:50%;height:2px;background:#fff}#level.ok{background:var(--y)}
+#box{border:2px dashed var(--y);border-radius:8px}
+#msg,#tip,#count{left:8px;right:8px;text-align:center;text-shadow:0 1px 4px #000}
+#msg{top:38%}#tip{bottom:8px}#count{top:35%;font-size:90px}
+#title{left:7%;bottom:8%;font:900 8vw/1 Impact,sans-serif;text-shadow:0 2px 8px #0008}
+#panel{max-height:32%;overflow:auto;padding:4px 16px;flex:none}
+#panel div{display:flex;gap:10px;align-items:center}#panel span{width:84px}input[type=range]{flex:1;accent-color:var(--y)}
+input[type=text]{background:var(--c);color:var(--fg);border:0;border-radius:8px;padding:8px;width:45%}
+#shut{width:70px;height:70px;border-radius:50%;background:#fff;border:4px solid #000;outline:3px solid #fff}
+#thumb{width:52px;height:52px;border-radius:8px;background:var(--c) center/cover;padding:0}
+#view{position:fixed;inset:0;background:#000;z-index:9;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px}#view img{max-width:100%;max-height:80%}
+[hidden]{display:none!important}
+#edge{inset:0}#when{right:7%;bottom:4%;color:#ffb340;font:600 14px monospace}
+body{background:radial-gradient(circle at 50% 0,#2a2440,#000 45%)}
+button,label.b{background:#ffffff17;backdrop-filter:blur(20px);border:1px solid #ffffff1f;transition:transform .1s}button:active{transform:scale(.93)}
+#frame{border-radius:22px;box-shadow:0 10px 40px #000c}
+#modes button{border:0;font-weight:600}#modes button.on{background:#ffd60a22}
+#zooms button{min-width:42px;border-radius:50%;padding:10px 4px}#zooms button.on{background:#000a}
+#panel{background:#ffffff0f;border-radius:22px;margin:0 8px;max-height:38%;scrollbar-width:none}#modes{scrollbar-width:none}#panel div{min-height:34px}#panel span{width:110px;flex:none}
+#shut{border:4px solid #000;outline:3px solid #fff;box-shadow:0 0 24px #fff5}
+#start{background:#ffd60a;color:#000;font-weight:700}
+#hello{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;padding:32px;text-align:center;background:radial-gradient(circle at 50% 42%,#8a4a2b,#3b1f18 55%,#1c0f0d);color:#ffe9cc;transition:opacity .8s}#hello.gone{opacity:0;pointer-events:none}
+#hello h1{font:600 30px/1.3 ui-rounded,'SF Pro Rounded',Georgia,serif;margin:0}
+#mug{position:relative;width:90px;height:76px;background:#ffd9a0;border-radius:8px 8px 36px 36px;box-shadow:0 0 70px #ffae5c88}#mug:after{content:'';position:absolute;right:-28px;top:12px;width:22px;height:30px;border:8px solid #ffd9a0;border-left:0;border-radius:0 24px 24px 0}
+#mug i{position:absolute;bottom:88px;width:7px;height:34px;border-radius:9px;background:#ffe9cc;filter:blur(4px);animation:steam 2s infinite}
+#bar{width:180px;height:6px;border-radius:9px;background:#ffffff22;overflow:hidden}#bar b{display:block;height:100%;background:#ffb865;animation:fill 3s ease-out forwards}
+@keyframes steam{0%{opacity:0;transform:translateY(10px)}50%{opacity:.8}100%{opacity:0;transform:translateY(-22px) translateX(8px)}}@keyframes fill{from{width:0}to{width:100%}}
+@media(prefers-reduced-motion:reduce){#mug i{animation:none;opacity:.5}}
+</style>
+<div class="row"><button id="torch" hidden>Flash</button><button id="timer">Timer off</button><button id="gridB">Grid</button><button id="levelB">Level</button><button id="adj">Settings</button></div>
+<div id="stage"><div id="frame"><canvas id="v"></canvas><div class="o" id="grid" hidden></div><div class="o" id="level" hidden></div><div class="o" id="box" hidden></div><div class="o" id="edge"></div><div class="o" id="when"></div><div class="o" id="title"></div><div class="o" id="msg">Tap Start camera</div><div class="o" id="tip"></div><div class="o" id="count"></div></div></div>
+<div id="panel" hidden></div>
+<div class="row" id="album" hidden><input type="text" id="t1" placeholder="Album title"><input type="text" id="t2" placeholder="Artist"></div>
+<div class="row"><button id="start">Start camera</button><label class="b">Use a photo<input type="file" id="file" accept="image/*" hidden></label><button id="ai" hidden>AI framing</button><button id="use" hidden>Use this crop</button></div>
+<div class="row" id="zooms"></div>
+<div class="row" id="modes"></div>
+<div class="row" style="justify-content:space-around"><button id="thumb" aria-label="Last photo"></button><button id="shut" aria-label="Take photo"></button><button id="flip">Flip</button></div>
+<div id="view" hidden><img id="shot" alt="Your photo"><div id="info"></div><div class="row"><button id="save">Save to Photos</button><button id="close">Back</button></div></div>
+<div id="hello"><div id="mug"><i style="left:18px"></i><i style="left:42px;animation-delay:.6s"></i><i style="left:66px;animation-delay:1.2s"></i></div><h1>Welcome User, we hope u enjoy!</h1><div id="bar"><b></b></div></div>
+<video id="vid" playsinline muted hidden></video>
+<script>
+const $=id=>document.getElementById(id),cv=$('v'),vid=$('vid');
+const gl=cv.getContext('webgl',{preserveDrawingBuffer:true});
+const names=['exposure','contrast','saturation','warmth','sharpness','fade','vignette','grain','shadows','tint','glow','blur'];
+const label={exposure:'Brightness',contrast:'Punch',saturation:'Colour',warmth:'Warm or cool',sharpness:'Crisp',fade:'Faded',vignette:'Dark corners',grain:'Film dots',shadows:'Lift shadows',tint:'Green or pink',glow:'Dreamy glow',blur:'Blurry edges'};
+let power=1,border=0,stamp=false;
+const modes={Photo:[0,0,0,0,0,0,0,0],Aesthetic:[8,-10,-12,22,0,30,20,12],Clean:[14,8,6,-6,35,0,0,0],'Album cover':[-4,35,25,8,30,8,40,30],Film:[4,10,-15,15,0,35,30,45],Noir:[0,40,-100,0,20,0,45,30],Golden:[8,8,18,45,0,10,20,0],Night:[35,12,5,-10,20,5,15,0],Dreamy:[18,-20,5,12,-40,25,10,8],Vivid:[0,20,50,0,25,0,10,0]};
+let v={},src=null,stream,front=false,zoom=1,cx=.5,cy=.5,delay=0,sug=null,blob,busy=false,torchOn=false,mode='Photo';
+const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);return o};
+const pr=gl.createProgram();
+gl.attachShader(pr,sh(35633,'attribute vec2 p;varying vec2 u;uniform vec4 r;uniform float m;void main(){vec2 a=p*.5+.5;a.y=1.-a.y;u=a;if(m>.5)u.x=1.-u.x;u=r.xy+u*r.zw;gl_Position=vec4(p,0,1);}'));
+gl.attachShader(pr,sh(35632,`precision highp float;varying vec2 u;uniform sampler2D s;uniform vec2 px,res;uniform float k[12];
+void main(){vec3 c=texture2D(s,u).rgb;
+vec3 b=(texture2D(s,u+vec2(px.x,0)).rgb+texture2D(s,u-vec2(px.x,0)).rgb+texture2D(s,u+vec2(0,px.y)).rgb+texture2D(s,u-vec2(0,px.y)).rgb)*.25;
+vec3 g=vec3(0);for(int i=0;i<8;i++){float a=float(i)*.785;g+=texture2D(s,u+vec2(cos(a),sin(a))*px*12.).rgb;}g/=8.;
+c+=(c-b)*k[4]*2.;c=mix(c,g,k[11]*smoothstep(.2,.55,distance(gl_FragCoord.xy/res,vec2(.5))));c=mix(c,1.-(1.-c)*(1.-g*.6),k[10]);
+float d=1.-clamp(dot(c,vec3(.33)),0.,1.);c+=k[8]*.35*d*d;c+=vec3(.06,-.07,.06)*k[9];c*=pow(2.,k[0]);c=(c-.5)*(1.+k[1]*.7)+.5;
+c=mix(vec3(dot(c,vec3(.299,.587,.114))),c,1.+k[2]);c+=vec3(.12,.02,-.12)*k[3];c=mix(c,c*.8+.12,k[5]);
+vec2 q=gl_FragCoord.xy/res;c*=1.-k[6]*smoothstep(.25,.75,distance(q,vec2(.5)));
+c+=(fract(sin(dot(floor(q*res/2.),vec2(12.9898,78.233)))*43758.5453)-.5)*k[7]*.25;
+gl_FragColor=vec4(c,1);}`));
+gl.linkProgram(pr);gl.useProgram(pr);
+gl.bindBuffer(34962,gl.createBuffer());gl.bufferData(34962,new Float32Array([-1,-1,1,-1,-1,1,1,1]),35044);
+gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,5126,false,0,0);
+gl.bindTexture(3553,gl.createTexture());[10242,10243].forEach(p=>gl.texParameteri(3553,p,33071));gl.texParameteri(3553,10241,9729);
+const U=n=>gl.getUniformLocation(pr,n);
+function draw(full){
+ if(!src)return;const W=src.videoWidth||src.width,H=src.videoHeight||src.height;if(!W)return;
+ const A=9/16;let w=Math.min(W,H*A),h=w/A;w/=zoom;h/=zoom;
+ const x=Math.max(0,Math.min(W-w,cx*W-w/2)),y=Math.max(0,Math.min(H-h,cy*H-h/2));
+ const s=Math.min(1,(full?Math.min(4096,gl.getParameter(3379)):1080)/Math.max(w,h));
+ const q=Math.floor(h*s/16),ow=9*q,oh=16*q;if(cv.width!=ow||cv.height!=oh){cv.width=ow;cv.height=oh}
+ const st=$('stage'),f=Math.min(st.clientWidth/A,st.clientHeight);$('frame').style.width=f*A+'px';$('frame').style.height=f+'px';$('title').style.fontSize=f*A*.11+'px';
+ gl.viewport(0,0,ow,oh);gl.texImage2D(3553,0,6407,6407,5121,src);
+ const m=front&&src===vid;
+ gl.uniform4f(U('r'),(m?W-x-w:x)/W,y/H,w/W,h/H);gl.uniform1f(U('m'),m?1:0);
+ gl.uniform2f(U('px'),1/W,1/H);gl.uniform2f(U('res'),ow,oh);
+ gl.uniform1fv(U('k'),names.map(n=>v[n]/100*power));gl.drawArrays(5,0,4);
+}
+(function loop(){if(!busy)draw();requestAnimationFrame(loop)})();
+$('panel').innerHTML='<div><span>Style strength</span><input type="range" id="pow" max="100" value="100"></div><div class="row"><button id="bord">Frame: none</button><button id="date">Date off</button></div><div class="row"><button id="keep">Save my style</button><button id="mine">Use my style</button><button id="reset">Reset</button></div>';
+$('pow').oninput=e=>power=e.target.value/100;
+const bn=['none','white','black'];
+$('bord').onclick=()=>{border=(border+1)%3;$('bord').textContent='Frame: '+bn[border];$('edge').style.border=border?`10px solid ${border==1?'#fff':'#000'}`:'0'};
+$('date').onclick=()=>{stamp=!stamp;$('date').textContent=stamp?'Date on':'Date off';$('when').textContent=stamp?new Date().toLocaleDateString():''};
+$('reset').onclick=()=>{power=1;$('pow').value=100;setMode(mode)};
+let mine=null;try{mine=JSON.parse(localStorage.getItem('myStyle'))}catch(e){}
+$('keep').onclick=()=>{mine={...v};try{localStorage.setItem('myStyle',JSON.stringify(mine))}catch(e){}$('keep').textContent='Saved ✓';setTimeout(()=>$('keep').textContent='Save my style',1500)};
+$('mine').onclick=()=>{if(mine)names.forEach(k=>{v[k]=mine[k]||0;$('s_'+k).value=v[k]})};
+names.forEach(n=>{const d=document.createElement('div');d.innerHTML=`<span>${label[n]}</span><input type="range" id="s_${n}" min="${['exposure','contrast','saturation','warmth','sharpness','shadows','tint'].includes(n)?-100:0}" max="100">`;$('panel').append(d);d.lastChild.oninput=e=>v[n]=+e.target.value});
+function setMode(n){mode=n;names.forEach((k,i)=>{v[k]=modes[n][i]||0;$('s_'+k).value=v[k]});
+ [...$('modes').children].forEach(b=>b.classList.toggle('on',b.textContent===n));
+ const al=n==='Album cover';$('album').hidden=!al;clearSug();title()}
+function title(){const e=$('title');e.hidden=mode!=='Album cover';e.textContent='';e.append($('t1').value.toUpperCase(),document.createElement('br'));const s=document.createElement('small');s.textContent=$('t2').value;s.style.fontSize='55%';e.append(s)}
+$('t1').oninput=$('t2').oninput=title;
+Object.keys(modes).forEach(n=>{const b=document.createElement('button');b.textContent=n;b.onclick=()=>setMode(n);$('modes').append(b)});
+function clearSug(){sug=null;$('box').hidden=$('use').hidden=true;$('tip').textContent=''}
+[1,1.5,2,3].forEach(z=>{const b=document.createElement('button');b.textContent=z+'×';if(z==1)b.className='on';b.onclick=()=>{zoom=z;cx=cy=.5;clearSug();[...$('zooms').children].forEach(c=>c.className=c===b?'on':'')};$('zooms').append(b)});
+async function start(){
+ try{stream&&stream.getTracks().forEach(t=>t.stop());
+  stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:front?'user':'environment',width:{ideal:3840},height:{ideal:2160}}});
+  vid.srcObject=stream;await vid.play();src=vid;$('msg').textContent='';$('ai').hidden=!sample;clearSug();
+  $('torch').hidden=!stream.getVideoTracks()[0].getCapabilities?.().torch;torchOn=false;
+ }catch(e){$('msg').textContent='Camera unavailable here. Open this page’s link in Safari or Chrome and allow the camera, or tap “Use a photo”.'}
+}
+$('start').onclick=()=>{start();level()};
+$('flip').onclick=()=>{front=!front;start()};
+$('file').onchange=e=>{const f=e.target.files[0];if(!f)return;const i=new Image();i.onload=()=>{const s=Math.min(1,4096/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=i.width*s;c.height=i.height*s;c.getContext('2d').drawImage(i,0,0,c.width,c.height);src=c;$('msg').textContent='';$('ai').hidden=!sample;clearSug()};i.src=URL.createObjectURL(f)};
+$('torch').onclick=()=>{torchOn=!torchOn;stream.getVideoTracks()[0].applyConstraints({advanced:[{torch:torchOn}]});$('torch').classList.toggle('on',torchOn)};
+$('timer').onclick=()=>{delay={0:3,3:10,10:0}[delay];$('timer').textContent=delay?delay+'s timer':'Timer off'};
+$('gridB').onclick=()=>{$('grid').hidden=!$('grid').hidden};
+$('adj').onclick=()=>{$('panel').hidden=!$('panel').hidden};
+let listening=false,roll=null;
+async function level(){
+ if(listening)return;
+ try{if(window.DeviceMotionEvent?.requestPermission&&await DeviceMotionEvent.requestPermission()!=='granted')return}catch(e){return}
+ listening=true;addEventListener('devicemotion',e=>{const g=e.accelerationIncludingGravity;if(!g||g.x===null)return;const l=$('level');
+  if(Math.hypot(g.x,g.y)<4){l.hidden=true;return}
+  let a=Math.atan2(g.x,g.y)*180/Math.PI;a-=90*Math.round(a/90);roll=roll===null?a:roll*.8+a*.2;
+  const ok=Math.abs(roll)<1;l.hidden=false;l.className=ok?'o ok':'o';l.style.transform=`rotate(${ok?0:-roll}deg)`});
+}
+$('levelB').onclick=level;
+$('shut').onclick=async()=>{
+ if(!src||busy)return;
+ for(let i=delay;i>0;i--){$('count').textContent=i;await new Promise(r=>setTimeout(r,1000))}
+ $('count').textContent='';busy=true;draw(true);
+ const c=document.createElement('canvas');c.width=cv.width;c.height=cv.height;const g=c.getContext('2d');g.drawImage(cv,0,0);
+ if(mode==='Album cover'){const s=c.width*.11;g.fillStyle='#fff';g.shadowColor='#0008';g.shadowBlur=s/5;g.font=`900 ${s}px Impact,sans-serif`;g.fillText($('t1').value.toUpperCase(),c.width*.07,c.height*.92-s*.65,c.width*.86);g.font=`${s*.55}px Impact,sans-serif`;g.fillText($('t2').value,c.width*.07,c.height*.92,c.width*.86)}
+ g.shadowBlur=0;if(border){const t=c.width*.035;g.strokeStyle=border==1?'#fff':'#000';g.lineWidth=t*2;g.strokeRect(0,0,c.width,c.height)}
+ if(stamp){g.fillStyle='#ffb340';g.textAlign='right';g.font=`600 ${c.width*.04}px monospace`;g.fillText($('when').textContent,c.width*.93,c.height*.95)}
+ c.toBlob(b=>{busy=false;blob=b;const u=URL.createObjectURL(b),r=new FileReader();r.onload=()=>{$('shot').src=r.result};r.readAsDataURL(b);$('thumb').style.backgroundImage=`url(${u})`;$('info').textContent=c.width+' × '+c.height+' pixels'},'image/jpeg',.95);
+};
+$('thumb').onclick=()=>{if(blob)$('view').hidden=false};
+$('close').onclick=()=>$('view').hidden=true;
+let sample=null,downloads=null;
+window.claude?.use('sample').then(s=>{sample=s;if(src)$('ai').hidden=!s});
+window.claude?.use('downloads').then(d=>downloads=d);
+$('save').onclick=async()=>{const hold='Press and hold the photo, then tap “Save to Photos”.';try{const files=[new File([blob],'photo-'+Date.now()+'.jpg',{type:'image/jpeg'})];if(!navigator.canShare?.({files}))throw 0;$('info').textContent='Choose “Save Image” in the menu.';await navigator.share({files})}catch(e){$('info').textContent=hold}};
+const bye=()=>{$('hello').classList.add('gone');setTimeout(()=>$('hello').hidden=true,800)};$('hello').onclick=bye;setTimeout(bye,3200);
+$('ai').onclick=async()=>{
+ const btn=$('ai');btn.disabled=true;clearSug();$('tip').textContent='Looking at your shot…';
+ try{draw();const c=document.createElement('canvas'),s=768/Math.max(cv.width,cv.height);c.width=cv.width*s;c.height=cv.height*s;c.getContext('2d').drawImage(cv,0,0,c.width,c.height);
+  const img=await new Promise(r=>c.toBlob(r,'image/jpeg',.85));
+  const j=await sample.json('You are a photography coach. Pick the most aesthetic crop of this photo. Reply only with JSON {"x":0,"y":0,"w":1,"h":1,"tip":""}: x,y = top-left and w,h = size as fractions of the image, w equal to h, both between 0.4 and 1. tip = one short sentence on how to move or angle the camera.',{images:[img]});
+  const n=k=>Math.max(0,Math.min(1,+j[k]||0)),w=Math.max(.4,n('w'));
+  sug={x:Math.min(n('x'),1-w),y:Math.min(n('y'),1-w),w};
+  Object.assign($('box').style,{left:sug.x*100+'%',top:sug.y*100+'%',width:w*100+'%',height:w*100+'%'});
+  $('box').hidden=$('use').hidden=false;$('tip').textContent=String(j.tip||'');
+ }catch(e){$('tip').textContent='AI framing didn’t work just now. Try again in a moment.'}
+ btn.disabled=false;
+};
+$('use').onclick=()=>{
+ const W=src.videoWidth||src.width,H=src.videoHeight||src.height,A=cv.width/cv.height,w=Math.min(W,H*A)/zoom,h=w/A;
+ const x=Math.max(0,Math.min(W-w,cx*W-w/2)),y=Math.max(0,Math.min(H-h,cy*H-h/2));
+ cx=(x+(sug.x+sug.w/2)*w)/W;
+ cy=(y+(sug.y+sug.w/2)*h)/H;zoom/=sug.w;clearSug();
+};
+setMode('Photo');
+</script>
