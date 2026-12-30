@@ -71,11 +71,11 @@ let v={},src=null,stream,front=false,zoom=1,cx=.5,cy=.5,delay=0,sug=null,blob,bu
 const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);return o};
 const pr=gl.createProgram();
 gl.attachShader(pr,sh(35633,'attribute vec2 p;varying vec2 u;uniform vec4 r;uniform float m;void main(){vec2 a=p*.5+.5;a.y=1.-a.y;u=a;if(m>.5)u.x=1.-u.x;u=r.xy+u*r.zw;gl_Position=vec4(p,0,1);}'));
-gl.attachShader(pr,sh(35632,`precision highp float;varying vec2 u;uniform sampler2D s;uniform vec2 px,res;uniform float k[12];
+gl.attachShader(pr,sh(35632,`precision highp float;varying vec2 u;uniform sampler2D s;uniform vec2 px,res;uniform float k[12];uniform vec3 f;
 void main(){vec3 c=texture2D(s,u).rgb;
 vec3 b=(texture2D(s,u+vec2(px.x,0)).rgb+texture2D(s,u-vec2(px.x,0)).rgb+texture2D(s,u+vec2(0,px.y)).rgb+texture2D(s,u-vec2(0,px.y)).rgb)*.25;
 vec3 g=vec3(0);for(int i=0;i<8;i++){float a=float(i)*.785;g+=texture2D(s,u+vec2(cos(a),sin(a))*px*12.).rgb;}g/=8.;
-c+=(c-b)*k[4]*2.;c=mix(c,g,k[11]*smoothstep(.2,.55,distance(gl_FragCoord.xy/res,vec2(.5))));c=mix(c,1.-(1.-c)*(1.-g*.6),k[10]);
+c+=(c-b)*k[4]*2.;vec2 n=gl_FragCoord.xy/res;c+=(c-b)*f.z*2.*(1.-smoothstep(.1,.25,distance(n*vec2(1,1.78),f.xy*vec2(1,1.78))));c=mix(c,g,k[11]*smoothstep(.2,.55,distance(gl_FragCoord.xy/res,vec2(.5))));c=mix(c,1.-(1.-c)*(1.-g*.6),k[10]);
 float d=1.-clamp(dot(c,vec3(.33)),0.,1.);c+=k[8]*.35*d*d;c+=vec3(.06,-.07,.06)*k[9];c*=pow(2.,k[0]);c=(c-.5)*(1.+k[1]*.7)+.5;
 c=mix(vec3(dot(c,vec3(.299,.587,.114))),c,1.+k[2]);c+=vec3(.12,.02,-.12)*k[3];c=mix(c,c*.8+.12,k[5]);
 vec2 q=gl_FragCoord.xy/res;c*=1.-k[6]*smoothstep(.25,.75,distance(q,vec2(.5)));
@@ -97,6 +97,7 @@ function draw(full){
  const m=front&&src===vid;
  gl.uniform4f(U('r'),(m?W-x-w:x)/W,y/H,w/W,h/H);gl.uniform1f(U('m'),m?1:0);
  gl.uniform2f(U('px'),1/W,1/H);gl.uniform2f(U('res'),ow,oh);
+ gl.uniform3fv(U('f'),window.spot||[0,0,0]);
  gl.uniform1fv(U('k'),names.map(n=>v[n]/100*power));gl.drawArrays(5,0,4);
 }
 (function loop(){if(!busy)draw();requestAnimationFrame(loop)})();
@@ -150,6 +151,7 @@ $('shut').onclick=async()=>{
  if(mode==='Album cover'){const s=c.width*.11;g.fillStyle='#fff';g.shadowColor='#0008';g.shadowBlur=s/5;g.font=`900 ${s}px Impact,sans-serif`;g.fillText($('t1').value.toUpperCase(),c.width*.07,c.height*.92-s*.65,c.width*.86);g.font=`${s*.55}px Impact,sans-serif`;g.fillText($('t2').value,c.width*.07,c.height*.92,c.width*.86)}
  g.shadowBlur=0;if(border){const t=c.width*.035;g.strokeStyle=border==1?'#fff':'#000';g.lineWidth=t*2;g.strokeRect(0,0,c.width,c.height)}
  if(stamp){g.fillStyle='#ffb340';g.textAlign='right';g.font=`600 ${c.width*.04}px monospace`;g.fillText($('when').textContent,c.width*.93,c.height*.95)}
+ window.drawDisc?.(g,c);
  c.toBlob(b=>{busy=false;blob=b;const u=URL.createObjectURL(b),r=new FileReader();r.onload=()=>{$('shot').src=r.result};r.readAsDataURL(b);$('thumb').style.backgroundImage=`url(${u})`;$('info').textContent=c.width+' × '+c.height+' pixels'},'image/jpeg',.98);
 };
 $('thumb').onclick=()=>{if(blob)$('view').hidden=false};
@@ -210,4 +212,48 @@ const who=document.createElement('button');who.id='who';$('adj').after(who);who.
 who.onclick=()=>{save();try{localStorage.removeItem('camUser')}catch(e){}location.reload()};
 const last=get('camUser');if(last)enter(last);
 setInterval(save,1000);addEventListener('pagehide',save)}
+</script>
+<style>#disc{position:absolute;left:63%;top:63.6%;width:30%;aspect-ratio:1;border-radius:50%;pointer-events:none;background:#111 center/cover;box-shadow:0 4px 18px #000a}#fbox{position:absolute;width:70px;height:70px;margin:-35px;border:2px solid var(--y);pointer-events:none}
+#songs{max-height:130px;overflow:auto;padding:0 12px}#songs button{display:block;width:100%;margin:3px 0;text-align:left}</style>
+<script>
+{const make=(tag,id,parent)=>{const e=document.createElement(tag);e.id=id;parent.append(e);return e};
+const disc=make('canvas','disc',$('frame'));disc.width=disc.height=600;disc.hidden=true;
+let art=null;
+const paint=()=>{const g=disc.getContext('2d'),O=(r,col)=>{g.beginPath();g.arc(300,300,r,0,7);g.fillStyle=col;g.fill()};O(300,'#111');g.strokeStyle='#333';for(let r=180;r<295;r+=14){g.beginPath();g.arc(300,300,r,0,7);g.stroke()}
+ if(art){g.save();g.beginPath();g.arc(300,300,170,0,7);g.clip();const s=Math.min(art.width,art.height);g.drawImage(art,(art.width-s)/2,(art.height-s)/2,s,s,130,130,340,340);g.restore()}O(18,'#000')};
+setInterval(()=>disc.hidden=!(art&&mode==='Album cover'),200);
+window.drawDisc=(g,c)=>{if(art&&mode==='Album cover')g.drawImage(disc,c.width*.63,c.height*.636,c.width*.3,c.width*.3)};
+const useArt=(url,done)=>{const i=new Image();i.crossOrigin='anonymous';i.onload=()=>{art=i;paint();done&&done()};i.onerror=()=>status('Couldn’t load that picture.');i.src=url};
+const box=$('album');box.style.flexWrap='wrap';
+const find=make('input','find',box);find.type='text';find.placeholder='Search a song';
+const lab=make('label','pl',box);lab.className='b';lab.textContent='Import song photo';
+const pick=make('input','songfile',lab);pick.type='file';pick.accept='image/*';pick.hidden=true;
+const list=document.createElement('div');list.id='songs';box.after(list);
+const status=t=>{list.textContent=t};
+const hosted=!window.claude;find.hidden=!hosted;
+const set=(n,a)=>{$('t1').value=n;$('t2').value=a;title()};
+async function search(q){if(!q.trim())return;status('Searching…');
+ try{const j=await(await fetch('https://itunes.apple.com/search?entity=song&limit=6&term='+encodeURIComponent(q))).json();status(j.results.length?'':'No songs found.');
+  for(const t of j.results){const b=document.createElement('button');b.textContent=t.trackName+' · '+t.artistName;b.onclick=()=>{set(t.trackName,t.artistName);useArt(t.artworkUrl100.replace('100x100','600x600'));status('')};list.append(b)}
+ }catch(e){status('Search didn’t work. Check your internet.')}}
+find.onchange=()=>search(find.value);
+if(hosted){$('t2').placeholder='Artist (finds songs)';$('t2').onchange=()=>search($('t2').value)}
+pick.onchange=async()=>{const f=pick.files[0];if(!f)return;const url=URL.createObjectURL(f);
+ useArt(url,async()=>{status('Reading the song name…');
+  try{if(hosted){
+    if(!window.Tesseract)await new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';s.onload=ok;s.onerror=no;document.head.append(s)});
+    const {data}=await Tesseract.recognize(f,'eng');
+    const q=data.lines.filter(l=>/[a-z]{3}/i.test(l.text)).sort((a,b)=>(b.bbox.y1-b.bbox.y0)-(a.bbox.y1-a.bbox.y0)).slice(0,2).map(l=>l.text.trim()).join(' ');
+    if(!q)throw 0;await search(q)
+   }else{const c=document.createElement('canvas'),s=Math.min(1,900/Math.max(art.width,art.height));c.width=art.width*s;c.height=art.height*s;c.getContext('2d').drawImage(art,0,0,c.width,c.height);
+    const blobImg=await new Promise(r=>c.toBlob(r,'image/jpeg',.85));
+    const j=await sample.json('Read the song title and artist written in this picture. Reply only with JSON {"song":"","artist":""}. Use empty strings if no text shows them; do not guess.',{images:[blobImg]});
+    if(!j.song)throw 0;set(j.song,j.artist||'');status('')}
+  }catch(e){status('Couldn’t read a song name. Type it in the boxes.')}})};
+const fb=make('div','fbox',$('frame'));fb.hidden=true;let timer;
+$('frame').addEventListener('pointerdown',e=>{if(!src)return;const r=$('frame').getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;
+ window.spot=[x,1-y,1];fb.style.left=x*100+'%';fb.style.top=y*100+'%';fb.hidden=false;clearTimeout(timer);timer=setTimeout(()=>fb.hidden=true,1200);
+ const t=src===vid&&stream.getVideoTracks()[0];if(t&&t.getCapabilities?.().focusMode?.includes('single-shot'))t.applyConstraints({advanced:[{focusMode:'single-shot',pointsOfInterest:[{x,y}]}]}).catch(()=>{})});
+const rs=document.createElement('button');rs.textContent='Reset framing';$('use').after(rs);
+rs.onclick=()=>{$('zooms').children[0].click();window.spot=null};}
 </script>
